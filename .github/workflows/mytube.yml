@@ -11,6 +11,35 @@ jobs:
           java-version: '21'
           distribution: temurin
       - run: git apply mytube.patch
+      - name: Rename Flow to MyTube in all texts
+        run: |
+          python3 - <<'PY'
+          import re, glob
+          skip = ('support_flow', 'donation_', 'location_', 'settings_creator_role', 'about_creator')
+          pat = re.compile(r'(?<!Deep )\bFlow\b')
+          total = 0
+          for f in glob.glob('app/src/main/res/values*/strings.xml'):
+              raw = open(f, 'rb').read().decode('utf-8')
+              parts = re.split(r'(\r\n|\n)', raw)
+              for i in range(0, len(parts), 2):
+                  line = parts[i]
+                  m = re.search(r'<string name="([^"]+)"', line)
+                  if not m or m.group(1).startswith(skip):
+                      continue
+                  if 'http' in line or '/Flow' in line or 'Flow/' in line:
+                      continue
+                  new = pat.sub('MyTube', line)
+                  if new != line:
+                      parts[i] = new
+                      total += 1
+              raw = ''.join(parts)
+              if f.endswith('values/strings.xml'):
+                  raw = re.sub(r'(<string name="app_name_uppercase">)[^<]*(</string>)', r'\1MYTUBE\2', raw)
+                  raw = re.sub(r'(<string name="settings_creator_role">)[^<]*(</string>)',
+                               r'\1Creator of Flow Android Client, the open-source project MyTube is based on\2', raw)
+              open(f, 'wb').write(raw.encode('utf-8'))
+          print('renamed lines:', total)
+          PY
       - run: mkdir -p ~/.gradle && cp .github/ci-gradle.properties ~/.gradle/gradle.properties
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew && ./gradlew assembleFossDebug --stacktrace
