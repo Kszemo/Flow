@@ -2284,3 +2284,13 @@ index 4724849..3adc5fe 100644
 +    <monochrome android:drawable="@drawable/mytube_icon_mono" />
  </adaptive-icon>
  
+diff --git a/app/src/main/res/values/mytube_colors.xml b/app/src/main/res/values/mytube_colors.xml
+new file mode 100644
+index 0000000..c1d8f4a
+--- /dev/null
++++ b/app/src/main/res/values/mytube_colors.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <color name="mytube_icon_bg">#05030F</color>
++</resources>
