@@ -57,7 +57,7 @@ index 6975a9d..88fd467 100644
                  parseThemeVariant(
                      prefs[THEME_VARIANT],
 diff --git a/app/src/main/java/io/github/aedev/flow/data/local/PlayerPreferences.kt b/app/src/main/java/io/github/aedev/flow/data/local/PlayerPreferences.kt
-index ef76894..ccfef68 100644
+index ef76894..2ed3ae7 100644
 --- a/app/src/main/java/io/github/aedev/flow/data/local/PlayerPreferences.kt
 +++ b/app/src/main/java/io/github/aedev/flow/data/local/PlayerPreferences.kt
 @@ -1503,7 +1503,8 @@ class PlayerPreferences(
@@ -88,6 +88,17 @@ index ef76894..ccfef68 100644
  
      suspend fun setSearchShortsWhenHidden(enabled: Boolean) {
          context.playerPreferencesDataStore.edit { preferences ->
+@@ -2095,8 +2096,8 @@ class PlayerPreferences(
+         context.playerPreferencesDataStore.data
+             .map { preferences ->
+                 runCatching {
+-                    HomeFeedColumns.valueOf(preferences[Keys.HOME_FEED_COLUMNS] ?: HomeFeedColumns.AUTO.name)
+-                }.getOrDefault(HomeFeedColumns.AUTO)
++                    HomeFeedColumns.valueOf(preferences[Keys.HOME_FEED_COLUMNS] ?: HomeFeedColumns.THREE.name)
++                }.getOrDefault(HomeFeedColumns.THREE)
+             }
+ 
+     suspend fun setHomeFeedColumns(columns: HomeFeedColumns) {
 diff --git a/app/src/main/java/io/github/aedev/flow/player/EnhancedPlayerManager.kt b/app/src/main/java/io/github/aedev/flow/player/EnhancedPlayerManager.kt
 index f76eed4..019433c 100644
 --- a/app/src/main/java/io/github/aedev/flow/player/EnhancedPlayerManager.kt
@@ -282,6 +293,20 @@ index f6e662a..649377f 100644
          currentAudioSessionId = 0
          Log.i(TAG, "Audio session destroyed")
  
+diff --git a/app/src/main/java/io/github/aedev/flow/ui/components/donation/DonationPrompt.kt b/app/src/main/java/io/github/aedev/flow/ui/components/donation/DonationPrompt.kt
+index bfa9803..b77feb4 100644
+--- a/app/src/main/java/io/github/aedev/flow/ui/components/donation/DonationPrompt.kt
++++ b/app/src/main/java/io/github/aedev/flow/ui/components/donation/DonationPrompt.kt
+@@ -52,7 +52,8 @@ fun DonationPromptHost(
+     val activity = LocalContext.current as? ComponentActivity ?: return
+     val viewModel: DonationPromptViewModel = hiltViewModel(activity)
+     val visible by viewModel.visible.collectAsStateWithLifecycle()
+-    LaunchedEffect(enabled) { if (enabled) viewModel.evaluate() }
++    // MyTube never shows the original project's donation prompt.
++    LaunchedEffect(enabled) { }
+     if (!visible) return
+ 
+     var dontAskAgain by rememberSaveable { mutableStateOf(false) }
 diff --git a/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowFloatingNavigationBar.kt b/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowFloatingNavigationBar.kt
 index 82e10c6..3489b62 100644
 --- a/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowFloatingNavigationBar.kt
@@ -312,21 +337,22 @@ index 82e10c6..3489b62 100644
              FloatingNavRow(
                  slots = slots,
 diff --git a/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowNavigationBar.kt b/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowNavigationBar.kt
-index d660868..bfcc25e 100644
+index d660868..ee24c92 100644
 --- a/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowNavigationBar.kt
 +++ b/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowNavigationBar.kt
-@@ -1,6 +1,10 @@
+@@ -1,6 +1,11 @@
  package io.github.aedev.flow.ui.components.layout.navigation
  
  import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.WindowInsets
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.layout.windowInsetsPadding
++import androidx.compose.foundation.shape.CutCornerShape
 +import androidx.compose.foundation.shape.RoundedCornerShape
  import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.filled.MoreHoriz
  import androidx.compose.material3.Icon
-@@ -8,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
+@@ -8,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
  import androidx.compose.material3.NavigationItemIconPosition
  import androidx.compose.material3.ShortNavigationBar
  import androidx.compose.material3.ShortNavigationBarArrangement
@@ -334,7 +360,7 @@ index d660868..bfcc25e 100644
  import androidx.compose.material3.ShortNavigationBarItem
  import androidx.compose.material3.Text
  import androidx.compose.runtime.Composable
-@@ -17,8 +22,10 @@ import androidx.compose.runtime.remember
+@@ -17,8 +23,10 @@ import androidx.compose.runtime.remember
  import androidx.compose.runtime.setValue
  import androidx.compose.ui.Modifier
  import androidx.compose.ui.res.stringResource
@@ -345,7 +371,7 @@ index d660868..bfcc25e 100644
  import io.github.aedev.flow.ui.utils.LocalWindowSizeClass
  import io.github.aedev.flow.ui.utils.isMediumWidth
  
-@@ -40,9 +47,17 @@ internal fun FlowNavigationBar(
+@@ -40,9 +48,17 @@ internal fun FlowNavigationBar(
      val iconPosition = if (horizontalItems) NavigationItemIconPosition.Start else NavigationItemIconPosition.Top
      val (barTabs, overflowTabs) = splitTabsForOverflow(tabs, MAX_BAR_TABS)
  
@@ -359,13 +385,13 @@ index d660868..bfcc25e 100644
      ShortNavigationBar(
 -        modifier = modifier,
 -        containerColor = MaterialTheme.colorScheme.surface,
-+        modifier = Modifier.neonGlass(shape = RoundedCornerShape(30.dp), reactive = true),
++        modifier = Modifier.neonGlass(shape = CutCornerShape(topStart = 26.dp, topEnd = 8.dp, bottomEnd = 26.dp, bottomStart = 8.dp), reactive = true),
 +        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
 +        windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
          arrangement =
              if (horizontalItems) ShortNavigationBarArrangement.Centered else ShortNavigationBarArrangement.EqualWeight,
      ) {
-@@ -66,6 +81,7 @@ internal fun FlowNavigationBar(
+@@ -66,6 +82,7 @@ internal fun FlowNavigationBar(
              )
          }
      }
@@ -485,6 +511,19 @@ index ab0ff36..3b4930a 100644
                  )
              },
          ) { topPadding ->
+diff --git a/app/src/main/java/io/github/aedev/flow/ui/screens/player/PlaybackPresenceController.kt b/app/src/main/java/io/github/aedev/flow/ui/screens/player/PlaybackPresenceController.kt
+index 9256faf..46407d7 100644
+--- a/app/src/main/java/io/github/aedev/flow/ui/screens/player/PlaybackPresenceController.kt
++++ b/app/src/main/java/io/github/aedev/flow/ui/screens/player/PlaybackPresenceController.kt
+@@ -74,7 +74,7 @@ internal class PlaybackPresenceController(
+     fun armNotificationFor(video: Video) =
+         playerManager.startBackgroundService(
+             videoId = video.id,
+-            title = video.title.ifEmpty { "Flow Player" },
++            title = video.title.ifEmpty { "MyTube Player" },
+             channel = video.channelName,
+             thumbnail = video.thumbnailUrl,
+         )
 diff --git a/app/src/main/java/io/github/aedev/flow/ui/screens/settings/appearance/AppearanceViewModel.kt b/app/src/main/java/io/github/aedev/flow/ui/screens/settings/appearance/AppearanceViewModel.kt
 index faccb2c..f551a3f 100644
 --- a/app/src/main/java/io/github/aedev/flow/ui/screens/settings/appearance/AppearanceViewModel.kt
@@ -568,10 +607,10 @@ index da609cc..e388fdf 100644
              ThemeMode.ROYAL_GOLD to
 diff --git a/app/src/main/java/io/github/aedev/flow/ui/theme/MyTubeNeon.kt b/app/src/main/java/io/github/aedev/flow/ui/theme/MyTubeNeon.kt
 new file mode 100644
-index 0000000..4cf7c1d
+index 0000000..7025c3d
 --- /dev/null
 +++ b/app/src/main/java/io/github/aedev/flow/ui/theme/MyTubeNeon.kt
-@@ -0,0 +1,166 @@
+@@ -0,0 +1,200 @@
 +package io.github.aedev.flow.ui.theme
 +
 +import android.Manifest
@@ -733,6 +772,40 @@ index 0000000..4cf7c1d
 +                            center = Offset(cx, cy),
 +                        )
 +                    }
++                    // Synthwave floor grid that slowly scrolls towards the viewer.
++                    val horizon = size.height * 0.60f
++                    val vx = size.width / 2f
++                    val floor = size.height - horizon
++                    for (i in -10..10) {
++                        drawLine(
++                            color = NeonCyan.copy(alpha = 0.10f),
++                            start = Offset(vx + i * size.width * 0.14f, size.height),
++                            end = Offset(vx + i * size.width * 0.012f, horizon),
++                            strokeWidth = 1.5f,
++                        )
++                    }
++                    val scroll = (t * 8f / (2f * PI.toFloat())) % 1f
++                    for (k in 0..11) {
++                        val frac = (k + scroll) / 12f
++                        drawLine(
++                            color = NeonMagenta.copy(alpha = 0.05f + 0.16f * frac),
++                            start = Offset(0f, horizon + floor * frac * frac),
++                            end = Offset(size.width, horizon + floor * frac * frac),
++                            strokeWidth = 1.5f,
++                        )
++                    }
++                    // A faint scan beam sweeping down the screen.
++                    val beam = ((t * 6f / (2f * PI.toFloat())) % 1f) * (size.height + 320f) - 160f
++                    drawRect(
++                        brush =
++                            Brush.verticalGradient(
++                                colors = listOf(Color.Transparent, NeonCyan.copy(alpha = 0.07f + 0.08f * smooth[0]), Color.Transparent),
++                                startY = beam - 160f,
++                                endY = beam + 160f,
++                            ),
++                        topLeft = Offset(0f, beam - 160f),
++                        size = androidx.compose.ui.geometry.Size(size.width, 320f),
++                    )
 +                },
 +    ) {
 +        content()
@@ -810,10 +883,20 @@ index 0000000..5a795e2
 +            shape = shape,
 +        )
 diff --git a/app/src/main/java/io/github/aedev/flow/ui/theme/Theme.kt b/app/src/main/java/io/github/aedev/flow/ui/theme/Theme.kt
-index fb64599..83a33c6 100644
+index fb64599..023af69 100644
 --- a/app/src/main/java/io/github/aedev/flow/ui/theme/Theme.kt
 +++ b/app/src/main/java/io/github/aedev/flow/ui/theme/Theme.kt
-@@ -166,17 +166,7 @@ fun FlowTheme(
+@@ -6,6 +6,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialExpressiveTheme
++import androidx.compose.material3.Shapes
++import androidx.compose.foundation.shape.CutCornerShape
++import androidx.compose.ui.unit.dp
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.MotionScheme
+ import androidx.compose.material3.dynamicDarkColorScheme
+@@ -166,17 +169,7 @@ fun FlowTheme(
      fontFamily: FontFamily = FlowFontFamily,
      content: @Composable () -> Unit,
  ) {
@@ -832,15 +915,30 @@ index fb64599..83a33c6 100644
  
      val extendedColors =
          ExtendedColors(
-@@ -194,7 +184,7 @@ fun FlowTheme(
+@@ -194,7 +187,8 @@ fun FlowTheme(
              colorScheme = colorScheme,
              motionScheme = MotionScheme.expressive(),
              typography = remember(fontFamily) { flowTypography(fontFamily) },
 -            content = content,
++            shapes = CyberShapes,
 +            content = { NeonAuroraBackground(content) },
          )
      }
  }
+@@ -280,3 +274,13 @@ private fun ColorScheme.withBlackSurfaces(): ColorScheme =
+ val MaterialTheme.extendedColors: ExtendedColors
+     @Composable
+     get() = LocalExtendedColors.current
++
++/** Cyberpunk "tech tag" corners: two opposite corners are cut at an angle instead of rounded. */
++private val CyberShapes =
++    Shapes(
++        extraSmall = CutCornerShape(topStart = 0.dp, topEnd = 6.dp, bottomEnd = 0.dp, bottomStart = 6.dp),
++        small = CutCornerShape(topStart = 0.dp, topEnd = 9.dp, bottomEnd = 0.dp, bottomStart = 9.dp),
++        medium = CutCornerShape(topStart = 0.dp, topEnd = 14.dp, bottomEnd = 0.dp, bottomStart = 14.dp),
++        large = CutCornerShape(topStart = 0.dp, topEnd = 20.dp, bottomEnd = 0.dp, bottomStart = 20.dp),
++        extraLarge = CutCornerShape(topStart = 0.dp, topEnd = 28.dp, bottomEnd = 0.dp, bottomStart = 28.dp),
++    )
 diff --git a/app/src/main/res/drawable-nodpi/mytube_icon_foreground.png b/app/src/main/res/drawable-nodpi/mytube_icon_foreground.png
 new file mode 100644
 index 0000000000000000000000000000000000000000..4bfeb4982bce840a78896e80c55024044846016b
@@ -2185,240 +2283,4 @@ index 4724849..3adc5fe 100644
 +    <foreground android:drawable="@drawable/mytube_icon_foreground" />
 +    <monochrome android:drawable="@drawable/mytube_icon_mono" />
  </adaptive-icon>
- 
-diff --git a/app/src/main/res/values/colors.xml b/app/src/main/res/values/colors.xml
-index 9642c37..a3bf30a 100644
---- a/app/src/main/res/values/colors.xml
-+++ b/app/src/main/res/values/colors.xml
-@@ -1,5 +1,6 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
-+    <color name="mytube_icon_bg">#0B0722</color>
-     <color name="ic_launcher_background">#0F0F0F</color>
-     <color name="flow_primary">#6200EE</color>
-     <color name="flow_primary_variant">#3700B3</color>
-diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index 4f6800a..bcd7c5f 100644
---- a/app/src/main/res/values/strings.xml
-+++ b/app/src/main/res/values/strings.xml
-@@ -1,6 +1,6 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <string name="app_name">Flow</string>
-+    <string name="app_name">MyTube</string>
-     <string name="app_launcher_name" translatable="false">Flow</string>
-     <string name="subscriptions_search_placeholder">Search subscriptions ...</string>
-     <string name="subscriptions_sort_label">Sort channels</string>
-@@ -637,7 +637,7 @@
-     <string name="channel_links">Links</string>
-     <string name="artist">Artist</string>
-     <string name="playlist">Playlist</string>
--    <string name="app_name_uppercase">FLOW</string>
-+    <string name="app_name_uppercase">MYTUBE</string>
-     <string name="notification_badge_9_plus">9+</string>
-     <string name="personalized_feed">Your personalized feed</string>
-     <plurals name="videos_curated_template">
-diff --git a/app/src/main/res/values/themes.xml b/app/src/main/res/values/themes.xml
-index 05f6352..6bd5328 100644
---- a/app/src/main/res/values/themes.xml
-+++ b/app/src/main/res/values/themes.xml
-@@ -18,7 +18,7 @@
-          and launcher icon the user chose. -->
-     <style name="Theme.Flow.Starting" parent="Theme.SplashScreen">
-         <item name="windowSplashScreenBackground">@color/splash_background</item>
--        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-         <item name="postSplashScreenTheme">@style/Theme.Flow</item>
-     </style>
- 
-@@ -26,17 +26,17 @@
-         <item name="windowSplashScreenBackground">@color/splash_background_light</item>
-     </style>
-     <style name="Theme.Flow.Starting.Light.Play">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_fg_flow_play</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Light.Amoled">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_amoled_inset</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Light.Monochrome">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_monochrome_inset</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Light.Dynamic" parent="Theme.SplashScreen.IconBackground">
-         <item name="windowSplashScreenBackground">@color/splash_background_light</item>
--        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_dynamic_foreground</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-         <item name="windowSplashScreenIconBackgroundColor">@color/icon_bg_dynamic</item>
-         <item name="postSplashScreenTheme">@style/Theme.Flow</item>
-     </style>
-@@ -45,20 +45,20 @@
-         <item name="windowSplashScreenBackground">@color/splash_background_dark</item>
-     </style>
-     <style name="Theme.Flow.Starting.Dark.Play">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_fg_flow_play</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Dark.Amoled">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_amoled_inset</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Dark.Monochrome">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_monochrome_inset</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Dark.Ghost">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_ghost_inset</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Dark.Dynamic" parent="Theme.SplashScreen.IconBackground">
-         <item name="windowSplashScreenBackground">@color/splash_background_dark</item>
--        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_dynamic_foreground</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-         <item name="windowSplashScreenIconBackgroundColor">@color/icon_bg_dynamic</item>
-         <item name="postSplashScreenTheme">@style/Theme.Flow</item>
-     </style>
-@@ -67,32 +67,32 @@
-         <item name="windowSplashScreenBackground">@color/splash_background_black</item>
-     </style>
-     <style name="Theme.Flow.Starting.Black.Play">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_fg_flow_play</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Black.Amoled">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_amoled_inset</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Black.Monochrome">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_monochrome_inset</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Black.Ghost">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_ghost_inset</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Black.Dynamic" parent="Theme.SplashScreen.IconBackground">
-         <item name="windowSplashScreenBackground">@color/splash_background_black</item>
--        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_dynamic_foreground</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-         <item name="windowSplashScreenIconBackgroundColor">@color/icon_bg_dynamic</item>
-         <item name="postSplashScreenTheme">@style/Theme.Flow</item>
-     </style>
- 
-     <!-- Material icons: launcher foreground over the icon tint, one base per icon. -->
-     <style name="Theme.Flow.Starting.Material.Sky" parent="Theme.SplashScreen.IconBackground">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-         <item name="windowSplashScreenIconBackgroundColor">@color/icon_bg_material_sky</item>
-         <item name="postSplashScreenTheme">@style/Theme.Flow</item>
-     </style>
-     <style name="Theme.Flow.Starting.Material.Mint" parent="Theme.SplashScreen.IconBackground">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-         <item name="windowSplashScreenIconBackgroundColor">@color/icon_bg_material_mint</item>
-         <item name="postSplashScreenTheme">@style/Theme.Flow</item>
-     </style>
-@@ -118,78 +118,78 @@
-     <!-- Expressive icons: their own art at logo size over the tone's window, like the Flow badge. -->
-     <style name="Theme.Flow.Starting.Light.Expressive" />
-     <style name="Theme.Flow.Starting.Light.Expressive.Scallop">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_scallop</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Light.Expressive.Segmented">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_segmented</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Light.Expressive.Play">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_play</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Light.Expressive.Sky">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_sky</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Light.Expressive.Mint">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_mint</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Light.Expressive.Cookie">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_cookie</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Light.Expressive.Oval">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_oval</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Light.Expressive.Pill">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_pill</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Dark.Expressive" />
-     <style name="Theme.Flow.Starting.Dark.Expressive.Scallop">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_scallop</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Dark.Expressive.Segmented">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_segmented</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Dark.Expressive.Play">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_play</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Dark.Expressive.Sky">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_sky</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Dark.Expressive.Mint">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_mint</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Dark.Expressive.Cookie">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_cookie</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Dark.Expressive.Oval">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_oval</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Dark.Expressive.Pill">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_pill</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Black.Expressive" />
-     <style name="Theme.Flow.Starting.Black.Expressive.Scallop">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_scallop</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Black.Expressive.Segmented">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_segmented</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Black.Expressive.Play">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_play</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Black.Expressive.Sky">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_sky</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Black.Expressive.Mint">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_mint</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Black.Expressive.Cookie">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_cookie</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Black.Expressive.Oval">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_oval</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
-     <style name="Theme.Flow.Starting.Black.Expressive.Pill">
--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_expressive_pill</item>
-+        <item name="windowSplashScreenAnimatedIcon">@drawable/mytube_icon_foreground</item>
-     </style>
- </resources>
  
