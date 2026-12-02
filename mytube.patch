@@ -1,0 +1,552 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index bd378f7..d7c5040 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -57,7 +57,7 @@ android {
+     }
+ 
+     defaultConfig {
+-        applicationId = "io.github.aedev.flow"
++        applicationId = "com.kszemo.mytube"
+         minSdk = 26
+         targetSdk = 36
+         versionCode = 20
+@@ -100,12 +100,12 @@ android {
+     productFlavors {
+         create("github") {
+             dimension = "version"
+-            isDefault = true
+-            buildConfigField("Boolean", "UPDATER_ENABLED", "true")
++            buildConfigField("Boolean", "UPDATER_ENABLED", "false")
+             buildConfigField("String", "DISCORD_APPLICATION_ID", "\"1526515771021328514\"")
+         }
+         create("foss") {
+             dimension = "version"
++            isDefault = true
+             buildConfigField("Boolean", "UPDATER_ENABLED", "false")
+         }
+     }
+@@ -148,7 +148,6 @@ android {
+ 
+     buildTypes {
+         debug {
+-            applicationIdSuffix = ".debug"
+             versionNameSuffix = "-debug"
+             buildConfigField("String", "UPDATE_CHANNEL", "\"stable\"")
+             isDebuggable = true
+diff --git a/app/src/main/java/io/github/aedev/flow/data/local/LocalDataManager.kt b/app/src/main/java/io/github/aedev/flow/data/local/LocalDataManager.kt
+index 6975a9d..88fd467 100644
+--- a/app/src/main/java/io/github/aedev/flow/data/local/LocalDataManager.kt
++++ b/app/src/main/java/io/github/aedev/flow/data/local/LocalDataManager.kt
+@@ -174,7 +174,7 @@ class LocalDataManager
+         // Theme Settings
+         val themeMode: Flow<ThemeMode> =
+             context.dataStore.data.map { prefs ->
+-                parseThemeMode(prefs[THEME_MODE], ThemeMode.SYSTEM)
++                parseThemeMode(prefs[THEME_MODE], ThemeMode.CYBERPUNK)
+             }
+ 
+         suspend fun setThemeMode(mode: ThemeMode) {
+@@ -598,7 +598,7 @@ class LocalDataManager
+                 )
+             val strings = exported.strings.toMutableMap()
+ 
+-            strings[THEME_MODE.name] = parseThemeMode(prefs[THEME_MODE], ThemeMode.SYSTEM).name
++            strings[THEME_MODE.name] = parseThemeMode(prefs[THEME_MODE], ThemeMode.CYBERPUNK).name
+             strings[THEME_VARIANT.name] =
+                 parseThemeVariant(
+                     prefs[THEME_VARIANT],
+diff --git a/app/src/main/java/io/github/aedev/flow/data/local/PlayerPreferences.kt b/app/src/main/java/io/github/aedev/flow/data/local/PlayerPreferences.kt
+index ef76894..ccfef68 100644
+--- a/app/src/main/java/io/github/aedev/flow/data/local/PlayerPreferences.kt
++++ b/app/src/main/java/io/github/aedev/flow/data/local/PlayerPreferences.kt
+@@ -1503,7 +1503,8 @@ class PlayerPreferences(
+     val shortsContentEnabled: Flow<Boolean> =
+         context.playerPreferencesDataStore.data
+             .map { preferences ->
+-                preferences[Keys.SHORTS_CONTENT_ENABLED] ?: true
++                // MyTube blocks Shorts for good: the master switch is always off.
++                false
+             }
+ 
+     suspend fun setShortsContentEnabled(enabled: Boolean) {
+@@ -1520,7 +1521,7 @@ class PlayerPreferences(
+             }
+ 
+     val effectiveChannelShortsTabEnabled: Flow<Boolean> =
+-        combine(shortsContentEnabled, channelShortsTabWhenHidden) { master, keep -> master || keep }
++        shortsContentEnabled.map { false }
+ 
+     suspend fun setChannelShortsTabWhenHidden(enabled: Boolean) {
+         context.playerPreferencesDataStore.edit { preferences ->
+@@ -1536,7 +1537,7 @@ class PlayerPreferences(
+             }
+ 
+     val effectiveSearchShortsChip: Flow<Boolean> =
+-        combine(shortsContentEnabled, searchShortsWhenHidden) { master, keep -> master || keep }
++        shortsContentEnabled.map { false }
+ 
+     suspend fun setSearchShortsWhenHidden(enabled: Boolean) {
+         context.playerPreferencesDataStore.edit { preferences ->
+diff --git a/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowFloatingNavigationBar.kt b/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowFloatingNavigationBar.kt
+index 82e10c6..b0295eb 100644
+--- a/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowFloatingNavigationBar.kt
++++ b/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowFloatingNavigationBar.kt
+@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.only
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.windowInsetsPadding
++import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.filled.MoreHoriz
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+@@ -56,6 +57,7 @@ import io.github.aedev.flow.R
+ import io.github.aedev.flow.data.local.NavBarLabels
+ import io.github.aedev.flow.data.local.NavBarLook
+ import io.github.aedev.flow.ui.components.shared.MediaMiniBarDefaults
++import io.github.aedev.flow.ui.theme.neonGlass
+ import kotlinx.coroutines.launch
+ import kotlin.math.roundToInt
+ 
+@@ -174,7 +176,7 @@ internal fun FlowFloatingNavigationBar(
+                         scaleX = scrubScale
+                         scaleY = scrubScale
+                         transformOrigin = TransformOrigin(0.5f, 1f)
+-                    },
++                    }.neonGlass(shape = CircleShape),
+         ) {
+             FloatingNavRow(
+                 slots = slots,
+diff --git a/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowNavigationBar.kt b/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowNavigationBar.kt
+index d660868..32ed031 100644
+--- a/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowNavigationBar.kt
++++ b/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowNavigationBar.kt
+@@ -1,6 +1,10 @@
+ package io.github.aedev.flow.ui.components.layout.navigation
+ 
+ import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.WindowInsets
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.windowInsetsPadding
++import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.filled.MoreHoriz
+ import androidx.compose.material3.Icon
+@@ -8,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.NavigationItemIconPosition
+ import androidx.compose.material3.ShortNavigationBar
+ import androidx.compose.material3.ShortNavigationBarArrangement
++import androidx.compose.material3.ShortNavigationBarDefaults
+ import androidx.compose.material3.ShortNavigationBarItem
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+@@ -17,8 +22,10 @@ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.unit.dp
+ import io.github.aedev.flow.R
+ import io.github.aedev.flow.data.local.NavBarLabels
++import io.github.aedev.flow.ui.theme.neonGlass
+ import io.github.aedev.flow.ui.utils.LocalWindowSizeClass
+ import io.github.aedev.flow.ui.utils.isMediumWidth
+ 
+@@ -40,9 +47,17 @@ internal fun FlowNavigationBar(
+     val iconPosition = if (horizontalItems) NavigationItemIconPosition.Start else NavigationItemIconPosition.Top
+     val (barTabs, overflowTabs) = splitTabsForOverflow(tabs, MAX_BAR_TABS)
+ 
++    // Glass pill that floats a little above the bottom edge instead of a full-width solid bar.
++    Box(
++        modifier =
++            modifier
++                .windowInsetsPadding(ShortNavigationBarDefaults.windowInsets)
++                .padding(start = 14.dp, end = 14.dp, bottom = 18.dp),
++    ) {
+     ShortNavigationBar(
+-        modifier = modifier,
+-        containerColor = MaterialTheme.colorScheme.surface,
++        modifier = Modifier.neonGlass(shape = RoundedCornerShape(30.dp)),
++        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
++        windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
+         arrangement =
+             if (horizontalItems) ShortNavigationBarArrangement.Centered else ShortNavigationBarArrangement.EqualWeight,
+     ) {
+@@ -66,6 +81,7 @@ internal fun FlowNavigationBar(
+             )
+         }
+     }
++    }
+ }
+ 
+ /** One tab in a bottom bar; without its label the icon carries the tab's name for TalkBack. */
+diff --git a/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowTab.kt b/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowTab.kt
+index 1962635..f5e9dfa 100644
+--- a/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowTab.kt
++++ b/app/src/main/java/io/github/aedev/flow/ui/components/layout/navigation/FlowTab.kt
+@@ -94,29 +94,30 @@ fun visibleFlowTabs(
+     order: List<Int>,
+     visibility: NavigationVisibility,
+ ): List<FlowTab> {
++    // MyTube: no Shorts tab ever, and Search always sits in the middle of the bar.
+     val enabled =
+         buildSet {
+             if (visibility.home) add(FlowTab.Home)
+-            if (visibility.shorts) add(FlowTab.Shorts)
+             if (visibility.music) add(FlowTab.Music)
+             add(FlowTab.Subscriptions)
+             add(FlowTab.Library)
+-            if (visibility.search) add(FlowTab.Search)
+             if (visibility.categories) add(FlowTab.Explore)
+             if (visibility.downloads) add(FlowTab.Downloads)
+             if (visibility.localMedia) add(FlowTab.LocalMedia)
+         }
+-    return (order + DEFAULT_NAV_TAB_ORDER)
+-        .distinct()
+-        .mapNotNull(FlowTab::fromId)
+-        .filter(enabled::contains)
++    val others =
++        (order + DEFAULT_NAV_TAB_ORDER)
++            .distinct()
++            .mapNotNull(FlowTab::fromId)
++            .filter(enabled::contains)
++    return others.toMutableList().apply { add(minOf(2, size), FlowTab.Search) }
+ }
+ 
+ /** Whether top bars keep their search button; a Search tab behind "More" still counts as a tab. */
+ fun topBarSearchVisible(
+     tabs: List<FlowTab>,
+     hide: Boolean,
+-): Boolean = !(hide && FlowTab.Search in tabs)
++): Boolean = false
+ 
+ fun resolveDefaultFlowTab(
+     preferredId: Int,
+diff --git a/app/src/main/java/io/github/aedev/flow/ui/screens/music/EnhancedMusicScreen.kt b/app/src/main/java/io/github/aedev/flow/ui/screens/music/EnhancedMusicScreen.kt
+index ab0ff36..3b4930a 100644
+--- a/app/src/main/java/io/github/aedev/flow/ui/screens/music/EnhancedMusicScreen.kt
++++ b/app/src/main/java/io/github/aedev/flow/ui/screens/music/EnhancedMusicScreen.kt
+@@ -206,11 +206,6 @@ fun EnhancedMusicScreen(
+             header = {
+                 FlowTopBar(
+                     title = stringResource(R.string.screen_title_music),
+-                    actions = {
+-                        IconButton(onClick = onSearchClick) {
+-                            Icon(Icons.Outlined.Search, stringResource(R.string.search))
+-                        }
+-                    },
+                 )
+             },
+         ) { topPadding ->
+diff --git a/app/src/main/java/io/github/aedev/flow/ui/screens/settings/appearance/AppearanceViewModel.kt b/app/src/main/java/io/github/aedev/flow/ui/screens/settings/appearance/AppearanceViewModel.kt
+index faccb2c..f551a3f 100644
+--- a/app/src/main/java/io/github/aedev/flow/ui/screens/settings/appearance/AppearanceViewModel.kt
++++ b/app/src/main/java/io/github/aedev/flow/ui/screens/settings/appearance/AppearanceViewModel.kt
+@@ -42,7 +42,7 @@ class AppearanceViewModel
+         private val localDataManager: LocalDataManager,
+         fontPreferences: AppFontPreferences,
+     ) : SettingsViewModel() {
+-        val themeMode = localDataManager.themeMode.asState(ThemeMode.SYSTEM)
++        val themeMode = localDataManager.themeMode.asState(ThemeMode.CYBERPUNK)
+         val themeVariant = localDataManager.themeVariant.asState(ThemeVariant.DARK)
+         val customThemeName = localDataManager.activeCustomTheme.map { it?.name }.asState(null)
+         val interfaceMode = uiModePreferences.mode.asState(AppUiMode.AUTOMATIC)
+diff --git a/app/src/main/java/io/github/aedev/flow/ui/screens/settings/appearance/theme/ThemeViewModel.kt b/app/src/main/java/io/github/aedev/flow/ui/screens/settings/appearance/theme/ThemeViewModel.kt
+index 55069f8..2303f70 100644
+--- a/app/src/main/java/io/github/aedev/flow/ui/screens/settings/appearance/theme/ThemeViewModel.kt
++++ b/app/src/main/java/io/github/aedev/flow/ui/screens/settings/appearance/theme/ThemeViewModel.kt
+@@ -42,7 +42,7 @@ internal fun swatchKey(theme: CustomTheme): String = theme.id
+ 
+ @Immutable
+ data class ThemeSettings(
+-    val mode: ThemeMode = ThemeMode.SYSTEM,
++    val mode: ThemeMode = ThemeMode.CYBERPUNK,
+     val variant: ThemeVariant = ThemeVariant.DARK,
+     val customThemes: List<CustomTheme> = emptyList(),
+     val activeCustomId: String? = null,
+diff --git a/app/src/main/java/io/github/aedev/flow/ui/screens/subscriptions/SubscriptionsScreen.kt b/app/src/main/java/io/github/aedev/flow/ui/screens/subscriptions/SubscriptionsScreen.kt
+index 42bd979..a26d4ab 100644
+--- a/app/src/main/java/io/github/aedev/flow/ui/screens/subscriptions/SubscriptionsScreen.kt
++++ b/app/src/main/java/io/github/aedev/flow/ui/screens/subscriptions/SubscriptionsScreen.kt
+@@ -247,7 +247,7 @@ fun SubscriptionsScreen(
+                                             contentDescription = stringResource(R.string.toggle_view_mode),
+                                         )
+                                     }
+-                                    if (!searchOpensGlobal || showGlobalSearchAction) {
++                                    if (false) {
+                                         IconButton(onClick = { if (searchOpensGlobal) onOpenSearch() else openManage(false) }) {
+                                             Icon(
+                                                 imageVector = Icons.Outlined.Search,
+diff --git a/app/src/main/java/io/github/aedev/flow/ui/startup/ThemeSettings.kt b/app/src/main/java/io/github/aedev/flow/ui/startup/ThemeSettings.kt
+index 60d7c73..053f03f 100644
+--- a/app/src/main/java/io/github/aedev/flow/ui/startup/ThemeSettings.kt
++++ b/app/src/main/java/io/github/aedev/flow/ui/startup/ThemeSettings.kt
+@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.combine
+ /** Every stored theme choice the root theme needs, read as one value so the first frame has all of them. */
+ @Immutable
+ data class ThemeSettings(
+-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
++    val themeMode: ThemeMode = ThemeMode.CYBERPUNK,
+     val themeVariant: ThemeVariant = ThemeVariant.DARK,
+     val customTheme: CustomTheme? = null,
+     val systemLightThemeMode: ThemeMode = ThemeMode.DARK,
+diff --git a/app/src/main/java/io/github/aedev/flow/ui/theme/FlowPalettes.kt b/app/src/main/java/io/github/aedev/flow/ui/theme/FlowPalettes.kt
+index da609cc..e388fdf 100644
+--- a/app/src/main/java/io/github/aedev/flow/ui/theme/FlowPalettes.kt
++++ b/app/src/main/java/io/github/aedev/flow/ui/theme/FlowPalettes.kt
+@@ -675,15 +675,15 @@ object FlowPalettes {
+                         ),
+                     dark =
+                         PaletteSeed(
+-                            primary = Color(0xFFFF4DF0),
+-                            onPrimary = Color(0xFF2B0029),
+-                            secondary = Color(0xFF00E5FF),
+-                            background = Color(0xFF0D001A),
+-                            surface = Color(0xFF1A0A2E),
+-                            onSurface = Color(0xFFF2E6FF),
+-                            onSurfaceVariant = Color(0xFFC4B0DD),
+-                            outline = Color(0xFF3D2A5A),
+-                            error = Color(0xFFFF5C8A),
++                            primary = Color(0xFF00F0FF),
++                            onPrimary = Color(0xFF00252A),
++                            secondary = Color(0xFFFF2BD6),
++                            background = Color(0xFF05040F),
++                            surface = Color(0xFF0E0B22),
++                            onSurface = Color(0xFFEAF6FF),
++                            onSurfaceVariant = Color(0xFFA9B7D6),
++                            outline = Color(0xFF2B2A55),
++                            error = Color(0xFFFF4D7A),
+                         ),
+                 ),
+             ThemeMode.ROYAL_GOLD to
+diff --git a/app/src/main/java/io/github/aedev/flow/ui/theme/MyTubeNeon.kt b/app/src/main/java/io/github/aedev/flow/ui/theme/MyTubeNeon.kt
+new file mode 100644
+index 0000000..7422ffe
+--- /dev/null
++++ b/app/src/main/java/io/github/aedev/flow/ui/theme/MyTubeNeon.kt
+@@ -0,0 +1,126 @@
++package io.github.aedev.flow.ui.theme
++
++import androidx.compose.animation.core.LinearEasing
++import androidx.compose.animation.core.animateFloat
++import androidx.compose.animation.core.infiniteRepeatable
++import androidx.compose.animation.core.rememberInfiniteTransition
++import androidx.compose.animation.core.tween
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.material3.darkColorScheme
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.drawBehind
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import kotlin.math.PI
++import kotlin.math.cos
++import kotlin.math.sin
++
++val NeonCyan = Color(0xFF00F0FF)
++val NeonMagenta = Color(0xFFFF2BD6)
++val NeonViolet = Color(0xFF8B5CFF)
++val NeonLime = Color(0xFFB6FF3B)
++val NeonBlue = Color(0xFF3D7BFF)
++val NeonOrange = Color(0xFFFF8A3D)
++
++/** MyTube's own palette: deep space navy with cyan, magenta, violet and lime neon accents. */
++val MyTubeNeonScheme =
++    darkColorScheme(
++        primary = NeonCyan,
++        onPrimary = Color(0xFF00181C),
++        primaryContainer = Color(0xFF0B3B63),
++        onPrimaryContainer = Color(0xFFB8F8FF),
++        inversePrimary = Color(0xFF006C75),
++        secondary = NeonMagenta,
++        onSecondary = Color(0xFF2B0024),
++        secondaryContainer = Color(0xFF6A1062),
++        onSecondaryContainer = Color(0xFFFFC4F3),
++        tertiary = NeonLime,
++        onTertiary = Color(0xFF152000),
++        tertiaryContainer = Color(0xFF2F4A00),
++        onTertiaryContainer = Color(0xFFDDFF9A),
++        background = Color(0x990A0620),
++        onBackground = Color(0xFFF1F4FF),
++        surface = Color(0xB3120B30),
++        onSurface = Color(0xFFF1F4FF),
++        surfaceVariant = Color(0xFF2A1E5C),
++        onSurfaceVariant = Color(0xFFC3BDF2),
++        surfaceTint = NeonCyan,
++        inverseSurface = Color(0xFFE9EEFF),
++        inverseOnSurface = Color(0xFF140E33),
++        error = Color(0xFFFF4D7A),
++        onError = Color(0xFF3A0016),
++        errorContainer = Color(0xFF6B1030),
++        onErrorContainer = Color(0xFFFFC9D6),
++        outline = Color(0xFF8A7CFF),
++        outlineVariant = Color(0xFF3E3384),
++        scrim = Color.Black,
++        surfaceBright = Color(0xFF33267A),
++        surfaceDim = Color(0xB3070418),
++        surfaceContainerLowest = Color(0x99080518),
++        surfaceContainerLow = Color(0xFF130C33),
++        surfaceContainer = Color(0xFF1A1145),
++        surfaceContainerHigh = Color(0xFF231858),
++        surfaceContainerHighest = Color(0xFF2D2068),
++    )
++
++private class AuroraBlob(
++    val color: Color,
++    val x: Float,
++    val y: Float,
++    val radius: Float,
++    val speed: Float,
++    val offset: Float,
++)
++
++private val auroraBlobs =
++    listOf(
++        AuroraBlob(NeonMagenta, 0.12f, 0.08f, 0.85f, 1f, 0f),
++        AuroraBlob(NeonCyan, 0.92f, 0.22f, 0.80f, 2f, 1.7f),
++        AuroraBlob(NeonViolet, 0.30f, 0.55f, 0.95f, 1f, 3.1f),
++        AuroraBlob(NeonBlue, 0.95f, 0.70f, 0.85f, 3f, 4.4f),
++        AuroraBlob(NeonLime, 0.08f, 0.95f, 0.60f, 2f, 5.6f),
++        AuroraBlob(NeonOrange, 0.75f, 1.00f, 0.55f, 1f, 2.3f),
++    )
++
++/** Slowly drifting neon aurora behind the whole app. Drawn only in the draw phase, so it is cheap. */
++@Composable
++fun NeonAuroraBackground(content: @Composable () -> Unit) {
++    val transition = rememberInfiniteTransition(label = "aurora")
++    val phase =
++        transition.animateFloat(
++            initialValue = 0f,
++            targetValue = (2 * PI).toFloat(),
++            animationSpec = infiniteRepeatable(tween(durationMillis = 45000, easing = LinearEasing)),
++            label = "auroraPhase",
++        )
++    Box(
++        modifier =
++            Modifier
++                .fillMaxSize()
++                .background(Color(0xFF05030F))
++                .drawBehind {
++                    val t = phase.value
++                    auroraBlobs.forEach { blob ->
++                        val cx = size.width * (blob.x + 0.16f * sin(t * blob.speed + blob.offset))
++                        val cy = size.height * (blob.y + 0.12f * cos(t * blob.speed + blob.offset))
++                        val r = size.maxDimension * blob.radius * 0.5f
++                        drawCircle(
++                            brush =
++                                Brush.radialGradient(
++                                    colors = listOf(blob.color.copy(alpha = 0.50f), Color.Transparent),
++                                    center = Offset(cx, cy),
++                                    radius = r,
++                                ),
++                            radius = r,
++                            center = Offset(cx, cy),
++                        )
++                    }
++                },
++    ) {
++        content()
++    }
++}
+diff --git a/app/src/main/java/io/github/aedev/flow/ui/theme/NeonGlass.kt b/app/src/main/java/io/github/aedev/flow/ui/theme/NeonGlass.kt
+new file mode 100644
+index 0000000..c0fd513
+--- /dev/null
++++ b/app/src/main/java/io/github/aedev/flow/ui/theme/NeonGlass.kt
+@@ -0,0 +1,41 @@
++package io.github.aedev.flow.ui.theme
++
++import androidx.compose.foundation.border
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.drawWithContent
++import androidx.compose.ui.draw.shadow
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.Shape
++import androidx.compose.ui.graphics.drawOutline
++import androidx.compose.ui.unit.Dp
++import androidx.compose.ui.unit.dp
++
++/**
++ * MyTube's futuristic "glass" look: a soft neon glow, a thin gradient neon rim and a faint
++ * light sheen over the surface. Cheap to draw (no real backdrop blur), so it is safe on every device.
++ */
++@Composable
++fun Modifier.neonGlass(
++    shape: Shape = RoundedCornerShape(24.dp),
++    glow: Color = MaterialTheme.colorScheme.primary,
++    accent: Color = MaterialTheme.colorScheme.secondary,
++    glowRadius: Dp = 14.dp,
++    sheen: Float = 0.07f,
++): Modifier =
++    this
++        .shadow(elevation = glowRadius, shape = shape, ambientColor = glow, spotColor = accent)
++        .drawWithContent {
++            drawContent()
++            drawOutline(
++                outline = shape.createOutline(size, layoutDirection, this),
++                brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = sheen), Color.Transparent)),
++            )
++        }.border(
++            width = 1.dp,
++            brush = Brush.linearGradient(listOf(glow.copy(alpha = 0.95f), accent.copy(alpha = 0.65f), glow.copy(alpha = 0.35f))),
++            shape = shape,
++        )
+diff --git a/app/src/main/java/io/github/aedev/flow/ui/theme/Theme.kt b/app/src/main/java/io/github/aedev/flow/ui/theme/Theme.kt
+index fb64599..83a33c6 100644
+--- a/app/src/main/java/io/github/aedev/flow/ui/theme/Theme.kt
++++ b/app/src/main/java/io/github/aedev/flow/ui/theme/Theme.kt
+@@ -166,17 +166,7 @@ fun FlowTheme(
+     fontFamily: FontFamily = FlowFontFamily,
+     content: @Composable () -> Unit,
+ ) {
+-    val colorScheme =
+-        resolveFlowColorScheme(
+-            context = LocalContext.current,
+-            isSystemDark = isSystemInDarkTheme(),
+-            themeMode = themeMode,
+-            themeVariant = themeVariant,
+-            customTheme = customTheme,
+-            systemLightThemeMode = systemLightThemeMode,
+-            systemDarkThemeMode = systemDarkThemeMode,
+-            systemDarkThemeVariant = systemDarkThemeVariant,
+-        )
++    val colorScheme = MyTubeNeonScheme
+ 
+     val extendedColors =
+         ExtendedColors(
+@@ -194,7 +184,7 @@ fun FlowTheme(
+             colorScheme = colorScheme,
+             motionScheme = MotionScheme.expressive(),
+             typography = remember(fontFamily) { flowTypography(fontFamily) },
+-            content = content,
++            content = { NeonAuroraBackground(content) },
+         )
+     }
+ }
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 4f6800a..bcd7c5f 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="app_name">Flow</string>
++    <string name="app_name">MyTube</string>
+     <string name="app_launcher_name" translatable="false">Flow</string>
+     <string name="subscriptions_search_placeholder">Search subscriptions ...</string>
+     <string name="subscriptions_sort_label">Sort channels</string>
+@@ -637,7 +637,7 @@
+     <string name="channel_links">Links</string>
+     <string name="artist">Artist</string>
+     <string name="playlist">Playlist</string>
+-    <string name="app_name_uppercase">FLOW</string>
++    <string name="app_name_uppercase">MYTUBE</string>
+     <string name="notification_badge_9_plus">9+</string>
+     <string name="personalized_feed">Your personalized feed</string>
+     <plurals name="videos_curated_template">
